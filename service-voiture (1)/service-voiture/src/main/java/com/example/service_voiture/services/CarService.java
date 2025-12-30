@@ -1,0 +1,70 @@
+package com.example.service_voiture.services;
+
+import com.example.service_voiture.entities.Car;
+import com.example.service_voiture.entities.Client;
+import com.example.service_voiture.models.CarResponse;
+import com.example.service_voiture.repositories.CarRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class CarService {
+
+    @Autowired
+    private CarRepository carRepository;
+
+    @Autowired
+    private RestTemplate restTemplate;
+
+    /**
+     * URL du service client via la Gateway
+     */
+    private static final String CLIENT_SERVICE_URL = "http://localhost:8888/service-client/api/client/";
+
+    /**
+     * Récupère toutes les voitures avec les détails des clients
+     */
+    public List<CarResponse> findAll() {
+        List<Car> cars = carRepository.findAll();
+        return cars.stream()
+                .map(this::mapToCarResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Récupère une voiture par son ID avec les détails du client
+     */
+    public CarResponse findById(Long id) throws Exception {
+        Car car = carRepository.findById(id)
+                .orElseThrow(() -> new Exception("Voiture non trouvée avec l'ID: " + id));
+        return mapToCarResponse(car);
+    }
+
+    /**
+     * Convertit une entité Car en CarResponse en récupérant les détails du client
+     */
+    private CarResponse mapToCarResponse(Car car) {
+        Client client = null;
+        try {
+            client = restTemplate.getForObject(
+                    CLIENT_SERVICE_URL + car.getClient_id(),
+                    Client.class);
+        } catch (Exception e) {
+            System.err.println("Erreur lors de la récupération du client: " + e.getMessage());
+        }
+
+        // Construction de la réponse sans Builder
+        CarResponse response = new CarResponse();
+        response.setId(car.getId());
+        response.setBrand(car.getBrand());
+        response.setModel(car.getModel());
+        response.setMatricule(car.getMatricule());
+        response.setClient(client);
+
+        return response;
+    }
+}
